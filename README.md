@@ -1,5 +1,7 @@
 # PDF Invoice to Excel Automation
 
+[한국어 사용법](README.ko.md)
+
 ![Sample processing results](portfolio-cover.png)
 
 Extract vendor, invoice number, date, currency and total from a folder of text-based PDFs. Open the resulting Excel workbook to filter invoices, compare suspected duplicates with their original source, and review documents with missing or ambiguous fields.
