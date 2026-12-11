@@ -8,6 +8,7 @@ Extract vendor, invoice number, date, currency and total from a folder of text-b
 Use Python 3.10 or later. From the project folder:
 
     python -m pip install -r requirements.txt
+    python -m zipfile -e samples.zip .
     python invoices.py samples results.xlsx
 
 The demo includes 100 fictional PDFs. Expected output: 94 accepted invoices, 4 duplicates and 2 documents missing totals. See demo.xlsx for the result.
