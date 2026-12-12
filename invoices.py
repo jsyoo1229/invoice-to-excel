@@ -19,9 +19,40 @@ PATTERNS = [
 COLUMNS = ["Source PDF", "Vendor", "Invoice ID", "Invoice date", "Currency", "Total"]
 
 
-def extract(path, lang="en"):
+HEADERS = (
+    {"거래처", "공급자", "공급처"},
+    {"문서번호", "거래번호", "전표번호"},
+    {"발행일", "거래일", "작성일"},
+    {"합계금액", "총액", "합계"},
+)
+
+
+def statement_lines(page):
+    """Convert one record under a Korean header into labelled fields."""
+    lines = [line.strip() for line in (page.extract_text() or "").splitlines()]
+    for index, line in enumerate(lines):
+        headers = line.split()
+        if len(headers) != 4 or not all(len(group.intersection(headers)) == 1 for group in HEADERS):
+            continue
+        if index + 1 >= len(lines):
+            continue
+        values = lines[index + 1].split()
+        # The vendor may have spaces when it is the first column.
+        if headers[0] in HEADERS[0]:
+            values = lines[index + 1].rsplit(None, 3)
+        if len(values) == 4:
+            for header, value in zip(headers, values):
+                yield f"{header}: {value}"
+        if index + 2 < len(lines) and re.search(r"\d{4}[-./]\d{1,2}[-./]\d{1,2}", lines[index + 2]):
+            raise ValueError("복수 거래 행 확인 필요 / Multiple statement rows")
+    yield from lines
+
+
+def extract(path, lang="en", assume_krw=False):
     with pdfplumber.open(path) as pdf:
-        lines = [line.strip() for page in pdf.pages for line in (page.extract_text() or "").splitlines()]
+        lines = [line for page in pdf.pages for line in statement_lines(page)]
+    lines = [re.sub(r"(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일$", r"\1-\2-\3", line)
+             if line.startswith(("거래일:", "발행일:", "작성일:")) else line for line in lines]
     fields = []
     korean = lang == "ko"
     labels = ["거래처", "문서번호", "발행일", "합계금액"] if korean else ["vendor", "invoice number", "date", "total"]
@@ -33,6 +64,8 @@ def extract(path, lang="en"):
     vendor, number, issued, currency, amount, suffix = fields
     currency = (currency or "").upper()
     if currency == "₩" or (not currency and suffix):
+        currency = "KRW"
+    if not currency and assume_krw and any(re.match(r"^(합계금액|총액|합계):", line) for line in lines):
         currency = "KRW"
     if not currency or (currency != "KRW" and (suffix or "." not in amount)):
         raise ValueError("통화 또는 금액 형식 확인 필요" if korean else "Invalid currency or amount")
@@ -50,7 +83,7 @@ def append(sheet, row):
             cell.data_type = "s"
 
 
-def convert(folder, output, lang="en"):
+def convert(folder, output, lang="en", assume_krw=False):
     korean = lang == "ko"
     book = Workbook()
     summary = book.active
@@ -66,7 +99,7 @@ def convert(folder, output, lang="en"):
         if not path.is_file() or path.suffix.lower() != ".pdf":
             continue
         try:
-            row = extract(path, lang)
+            row = extract(path, lang, assume_krw)
         except Exception as error:
             append(review, [path.name, str(error) or type(error).__name__])
             continue
@@ -103,9 +136,10 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--lang", choices=("en", "ko"), default="en", help="Workbook language / 엑셀 표시 언어")
+    parser.add_argument("--assume-krw", action="store_true", help="Treat unmarked Korean totals as KRW")
     args = parser.parse_args()
     if args.output.suffix.lower() != ".xlsx":
         parser.error(".xlsx 파일을 지정하세요" if args.lang == "ko" else "Choose an .xlsx output file")
-    convert(args.folder, args.output, args.lang)
+    convert(args.folder, args.output, args.lang, args.assume_krw)
     if args.lang == "ko":
         print(f"거래명세서 정리 완료 · {args.output}")
