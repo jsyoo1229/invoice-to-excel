@@ -21,3 +21,12 @@ KRW, ₩, 원 표기를 인식합니다. 스캔 이미지나 표 안에 여러 �
     python -m pip install reportlab
     python sample_ko.py
     python invoices.py samples_ko demo_ko.xlsx --lang ko
+
+한글 날짜(2026년 12월 1일)와 텍스트로 읽히는 단일 거래 4열 표도 인식합니다. 표는 첫 줄에 거래처 문서번호 거래일 합계금액, 다음 줄에 한 건의 값이 공백으로 구분된 형식입니다. 예시는 다음과 같습니다.
+
+    거래처 문서번호 거래일 합계금액
+    한빛문구 A-105 2026-12-12 52,000원
+
+통화가 적혀 있지 않은 한글 합계는 기본적으로 확인 필요로 보냅니다. 모든 해당 금액이 원화임을 확인한 경우에만 아래처럼 실행하세요.
+
+    python invoices.py 입력폴더 결과.xlsx --lang ko --assume-krw
